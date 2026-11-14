@@ -408,6 +408,9 @@ func Completion() *cli.Command {
 				Usage:    "Clear list of trending modules used for completion",
 				Category: "Trending",
 				Action: func(ctx context.Context, c *cli.Command, b bool) error {
+					if WithinCompletion {
+						return nil
+					}
 					if err := gomodules.DisableTrending(); err != nil {
 						return err
 					}
@@ -428,6 +431,9 @@ func Completion() *cli.Command {
 				Usage:    "Clear list of known tools used for completion",
 				Category: catTrending,
 				Action: func(ctx context.Context, c *cli.Command, b bool) error {
+					if WithinCompletion {
+						return nil
+					}
 					if err := gomodules.DisableTools(); err != nil {
 						return err
 					}

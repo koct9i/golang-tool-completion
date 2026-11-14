@@ -3,13 +3,61 @@ package completion
 import (
 	"bytes"
 	"context"
+	"io"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 
 	"github.com/urfave/cli/v3"
 )
+
+func TestCompletionPreservesConfiguredSources(t *testing.T) {
+	for _, shell := range []string{"bash", "fish", "zsh"} {
+		for _, source := range []string{"tools", "trending"} {
+			t.Run(shell+"/"+source, func(t *testing.T) {
+				configHome := t.TempDir()
+				t.Setenv("XDG_CONFIG_HOME", configHome)
+				if runtime.GOOS == "darwin" {
+					t.Setenv("HOME", configHome)
+				}
+				configDir, err := os.UserConfigDir()
+				if err != nil {
+					t.Fatal(err)
+				}
+				configDir = filepath.Join(configDir, "golang-tool-completion")
+				if err := os.MkdirAll(configDir, 0o700); err != nil {
+					t.Fatal(err)
+				}
+				configPath := filepath.Join(configDir, source+".txt")
+				const content = "example.com/custom\tCustom entry\n"
+				if err := os.WriteFile(configPath, []byte(content), 0o600); err != nil {
+					t.Fatal(err)
+				}
+
+				root := &cli.Command{
+					Name:           "go",
+					Writer:         io.Discard,
+					ErrWriter:      io.Discard,
+					Commands:       []*cli.Command{Completion()},
+					ExitErrHandler: func(ctx context.Context, c *cli.Command, err error) {},
+				}
+				args := []string{"completion", "--disable-" + source, ""}
+				if err := doCompletion(t.Context(), root, shell, args); err != nil {
+					t.Fatal(err)
+				}
+				data, err := os.ReadFile(configPath)
+				if err != nil {
+					t.Fatal(err)
+				}
+				if string(data) != content {
+					t.Fatalf("completion changed %s: got %q, want %q", configPath, data, content)
+				}
+			})
+		}
+	}
+}
 
 func TestCompletionInstallCreatesParentDirectories(t *testing.T) {
 	dataHome := filepath.Join(t.TempDir(), "xdg-data")
