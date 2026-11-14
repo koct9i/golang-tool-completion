@@ -105,26 +105,23 @@ func completeToolPackages(result map[string]string, prefix, packages string) {
 }
 
 func completeLocalMainPackages(ctx context.Context, result map[string]string, prefix string) {
-	modOutput, err := runGo(ctx, "list", "-m")
-	if err != nil {
+	output, err := runGo(ctx, "list", "-f", `{{if eq .Name "main"}}{{.Dir}}{{end}}`, "./...")
+	if err != nil || len(output) == 0 {
 		return
 	}
-	modulePath := strings.TrimSpace(string(modOutput))
-	output, err := runGo(ctx, "list", "-f", `{{if eq .Name "main"}}{{.ImportPath}}{{end}}`, "./...")
-	if err != nil {
+	dir := "."
+	if ChangeDirectory != "" {
+		dir = expandPath(ChangeDirectory)
+	}
+	if dir, err = filepath.Abs(dir); err != nil {
 		return
 	}
 	for line := range strings.Lines(string(output)) {
-		pkg := strings.TrimSpace(line)
-		if pkg == "" {
+		pkg := strings.TrimSuffix(line, "\n")
+		if pkg == "" || !strings.HasPrefix(pkg, dir) {
 			continue
 		}
-		suggest := "."
-		if suffix, found := strings.CutPrefix(pkg, modulePath); found {
-			suggest += suffix
-		} else {
-			suggest = pkg
-		}
+		suggest := "." + filepath.ToSlash(pkg[len(dir):])
 		if strings.HasPrefix(suggest, prefix) {
 			result[suggest] = filepath.Base(suggest)
 		}

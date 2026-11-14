@@ -55,7 +55,6 @@ func buildFlags() []cli.Flag {
 		&cli.BoolFlag{Name: "v", Usage: "Print the names of packages as they are compiled.", Category: catOutput},
 		&cli.BoolFlag{Name: "work", Usage: "Print the name of the temporary work directory and do not delete it.", Category: catOutput},
 		&cli.BoolFlag{Name: "x", Usage: "Print the commands.", Category: catOutput},
-		&cli.BoolFlag{Name: "json", Usage: "Emit build output in JSON suitable for automated processing.", Category: catOutput},
 		&cli.StringFlag{Name: "asmflags", Usage: "Args for each 'go tool asm' (supports [pattern=] prefix).", Category: catBuild},
 		&cli.StringFlag{Name: "buildmode", Usage: "Build mode to use.", Category: catBuild},
 		&cli.StringFlag{Name: "buildvcs", Usage: `Stamp binaries with VCS info: "true","false","auto".`, Category: catBuild},
@@ -83,8 +82,13 @@ func buildFlags() []cli.Flag {
 	}
 }
 
+func buildJsonFlag() cli.Flag {
+	return &cli.BoolFlag{Name: "json", Usage: "Emit build output in JSON suitable for automated processing.", Category: catOutput}
+}
+
 func testBinaryFlags() []cli.Flag {
-	return []cli.Flag{
+	flags := []cli.Flag{
+		&cli.BoolFlag{Name: "artifacts", Usage: "Save test artifacts in the directory specified by -outputdir.", Category: catTest},
 		&cli.StringFlag{Name: "bench", Usage: "Run only benchmarks matching regexp.", Category: catTest},
 		&cli.StringFlag{Name: "benchtime", Usage: "Run enough iterations to take the specified time (e.g., 1s, 100x). [cacheable]", Category: catTest},
 		&cli.BoolFlag{Name: "benchmem", Usage: "Print memory allocation stats for benchmarks.", Category: catTest},
@@ -94,14 +98,15 @@ func testBinaryFlags() []cli.Flag {
 		&cli.BoolFlag{Name: "fullpath", Usage: "Show full file names in error messages. [cacheable]", Category: catOutput},
 		&cli.StringFlag{Name: "fuzz", Usage: "Run fuzz test matching regexp.", Category: catTest},
 		&cli.StringFlag{Name: "fuzztime", Usage: "Time to spend fuzzing.", Category: catTest},
+		&cli.StringFlag{Name: "fuzzminimizetime", Usage: "Time to spend minimizing each fuzz failure.", Category: catTest},
 		&cli.StringFlag{Name: "list", Usage: "List tests/benchmarks/examples/fuzz tests matching regexp and exit. [cacheable]", Category: catTest},
 		&cli.IntFlag{Name: "parallel", Usage: "Maximum number of tests to run in parallel. [cacheable]", Category: catTest},
 		&cli.StringFlag{Name: "run", Usage: "Run only tests/examples matching regexp. [cacheable]", Category: catTest},
 		&cli.StringFlag{Name: "skip", Usage: "Skip tests matching regexp. [cacheable]", Category: catTest},
 		&cli.BoolFlag{Name: "short", Usage: "Tell long-running tests to shorten run time. [cacheable]", Category: catTest},
+		&cli.StringFlag{Name: "shuffle", Usage: "Randomize test and benchmark order: off, on, or a seed.", Category: catTest},
 		&cli.StringFlag{Name: "timeout", Usage: "Panic if a test runs longer than t (e.g., 10m). [cacheable]", Category: catTest},
 		&cli.BoolFlag{Name: "v", Usage: "Verbose output: log all tests as they are run. [cacheable]", Category: catOutput},
-		&cli.BoolFlag{Name: "json", Usage: "Convert test output to JSON stream. [cacheable]", Category: catOutput},
 		&cli.StringFlag{Name: "coverprofile", Usage: "Write a coverage profile to the named file. [cacheable]", Category: catTest},
 		&cli.StringFlag{Name: "blockprofile", Usage: "Write a goroutine blocking profile to the named file.", Category: catDebug},
 		&cli.IntFlag{Name: "blockprofilerate", Usage: "Set blocking profile rate.", Category: catDebug},
@@ -113,6 +118,7 @@ func testBinaryFlags() []cli.Flag {
 		&cli.StringFlag{Name: "trace", Usage: "Write an execution trace to the named file.", Category: catDebug},
 		&cli.StringFlag{Name: "outputdir", Usage: "Write profiles to the specified directory. [cacheable]", Category: catOutput},
 	}
+	return flags
 }
 
 func argModules() cli.Argument {
@@ -173,6 +179,7 @@ func Build() *cli.Command {
 		Description: "",
 		Flags: append([]cli.Flag{
 			&cli.StringFlag{Name: "o", Usage: "Output file or directory.", Category: catOutput},
+			buildJsonFlag(),
 		}, buildFlags()...),
 		ArgsUsage:    "[packages]",
 		Arguments:    []cli.Argument{argDependencies()},
@@ -195,6 +202,7 @@ func Clean() *cli.Command {
 			&cli.BoolFlag{Name: "testcache", Usage: "Expire all test results in the cache.", Category: catCache},
 			&cli.BoolFlag{Name: "modcache", Usage: "Remove the entire module download cache.", Category: catCache},
 			&cli.BoolFlag{Name: "fuzzcache", Usage: "Remove all cached fuzzing values.", Category: catCache},
+			buildJsonFlag(),
 		}, buildFlags()...),
 		ArgsUsage:    "[packages]",
 		Arguments:    []cli.Argument{argPackages()},
@@ -276,6 +284,7 @@ func Fix() *cli.Command {
 		Flags: append([]cli.Flag{
 			&cli.BoolFlag{Name: "diff", Usage: "Print patch as unified diff instead of applying fixes.", Category: catOutput},
 			&cli.StringFlag{Name: "fixtool", Usage: "Use a different analysis tool with alternative or additional fixers.", Category: catTool},
+			buildJsonFlag(),
 		}, buildFlags()...),
 		ArgsUsage:    "[packages]",
 		Arguments:    []cli.Argument{argSourcePackages()},
@@ -357,6 +366,7 @@ func Get() *cli.Command {
 			&cli.BoolFlag{Name: "t", Usage: "Also download test dependencies.", Category: catModule},
 			&getUpdateFlag{StringFlag: cli.StringFlag{Name: "u", Usage: "Update modules providing dependencies.", Category: catModule, Destination: &update}},
 			&cli.BoolFlag{Name: "tool", Usage: "Add packages as tool dependencies (tool directive).", Category: catModule, Destination: &tool},
+			buildJsonFlag(),
 		}, buildFlags()...),
 		ArgsUsage: "[package@[version|latest|patch|none]]...",
 		Arguments: []cli.Argument{
@@ -434,7 +444,7 @@ func Install() *cli.Command {
 		Metadata: map[string]any{
 			"DocURL": docAnchor("Compile_and_install_packages_and_dependencies"),
 		},
-		Flags:     buildFlags(),
+		Flags:     append(buildFlags(), buildJsonFlag()),
 		ArgsUsage: "[package[@version|latest]]...",
 		Arguments: []cli.Argument{
 			&completion.Argument{
@@ -464,7 +474,28 @@ func List() *cli.Command {
 			&cli.BoolFlag{Name: "export", Usage: "Set Export and BuildID fields in output.", Category: catGeneral},
 			&cli.StringFlag{Name: "f", Usage: "Print using a custom format.", Category: catOutput},
 			&cli.BoolFlag{Name: "find", Usage: "Identify packages but do not resolve dependencies.", Category: catGeneral},
-			&cli.BoolFlag{Name: "json", Usage: "Print JSON instead of text.", Category: catOutput},
+			&completion.FieldsFlag{
+				StringFlag: cli.StringFlag{Name: "json", Usage: "Print JSON, optionally limited to comma-separated field names (-json=fields).", Category: catOutput},
+				Fields: func() []string {
+					if modules {
+						return []string{
+							"Path", "Query", "Version", "Versions", "Replace", "Time", "Update", "Main", "Indirect", "Dir",
+							"GoMod", "GoVersion", "Retracted", "Deprecated", "Error", "Sum", "GoModSum", "Origin", "Reuse",
+						}
+					}
+					return []string{
+						"Dir", "ImportPath", "ImportComment", "Name", "Doc", "Target", "Shlib",
+						"Goroot", "Standard", "Stale", "StaleReason", "Root", "ConflictDir",
+						"BinaryOnly", "ForTest", "Export", "BuildID", "Module", "Match", "DepOnly", "DefaultGODEBUG",
+						"GoFiles", "CgoFiles", "CompiledGoFiles", "IgnoredGoFiles", "InvalidGoFiles", "IgnoredOtherFiles",
+						"CFiles", "CXXFiles", "MFiles", "HFiles", "FFiles", "SFiles", "SwigFiles", "SwigCXXFiles", "SysoFiles",
+						"TestGoFiles", "XTestGoFiles", "EmbedPatterns", "EmbedFiles", "TestEmbedPatterns", "TestEmbedFiles",
+						"XTestEmbedPatterns", "XTestEmbedFiles", "CgoCFLAGS", "CgoCPPFLAGS", "CgoCXXFLAGS", "CgoFFLAGS",
+						"CgoLDFLAGS", "CgoPkgConfig", "Imports", "ImportMap", "Deps", "TestImports", "XTestImports",
+						"Incomplete", "Error", "DepsErrors",
+					}
+				},
+			},
 			&cli.BoolFlag{Name: "m", Usage: "List modules instead of packages.", Category: catModule, Destination: &modules},
 			&cli.StringFlag{Name: "reuse", Usage: "Reuse prior -m -json output from file.", Category: catModule},
 			&cli.BoolFlag{Name: "test", Usage: "Include test packages.", Category: catTest},
@@ -510,6 +541,7 @@ func Run() *cli.Command {
 		},
 		Flags: append([]cli.Flag{
 			&cli.StringFlag{Name: "exec", Usage: "Run the generated binary under xprog (like 'time').", Category: catTool},
+			buildJsonFlag(),
 		}, buildFlags()...),
 		ArgsUsage: "package[@version] [arguments...]",
 		Arguments: []cli.Argument{
@@ -557,6 +589,8 @@ func Test() *cli.Command {
 			&cli.BoolFlag{Name: "c", Usage: "Compile test binary but do not run it.", Category: catTest},
 			&cli.StringFlag{Name: "exec", Usage: "Run test binary using xprog.", Category: catTool},
 			&cli.StringFlag{Name: "o", Usage: "Write test binary to file or directory.", Category: catOutput},
+			&cli.BoolFlag{Name: "json", Usage: "Convert test output to JSON stream. [cacheable]", Category: catOutput},
+			&cli.StringFlag{Name: "vet", Usage: "Comma-separated vet checks to run, all, or off.", Category: catTest},
 		}, append(buildFlags(), testBinaryFlags()...)...),
 		ArgsUsage:    "[packages] [build/test flags] [test binary flags]",
 		Arguments:    []cli.Argument{argSourcePackages()},
@@ -640,6 +674,50 @@ func Vet() *cli.Command {
 			&cli.BoolFlag{Name: "fix", Usage: "Apply first suggested fix instead of printing diagnostic.", Category: catGeneral},
 			&cli.BoolFlag{Name: "json", Usage: "Emit JSON output.", Category: catOutput},
 			&cli.StringFlag{Name: "vettool", Usage: "Use a different analysis tool.", Category: catTool},
+			&cli.BoolFlag{Name: "V", Usage: "Print the vet tool version and exit.", Category: catTool},
+			&cli.BoolFlag{Name: "flags", Usage: "Print analyzer flags in JSON.", Category: catTool},
+			&cli.BoolFlag{Name: "all", Usage: "Deprecated; has no effect.", Category: catTool},
+			&cli.BoolFlag{Name: "source", Usage: "Deprecated; has no effect.", Category: catTool},
+			&cli.BoolFlag{Name: "composites.whitelist", Aliases: []string{"compositewhitelist"}, Usage: "Use the composite literal whitelist.", Category: catTool},
+			&cli.BoolFlag{Name: "testinggoroutine.subtest", Usage: "Check whether t.Run subtests terminate correctly (experimental).", Category: catTool},
+			&cli.StringFlag{Name: "printf.funcs", Aliases: []string{"printfuncs"}, Usage: "Comma-separated print function names to check.", Category: catTool},
+			&cli.StringFlag{Name: "unusedresult.funcs", Aliases: []string{"unusedfuncs"}, Usage: "Comma-separated functions whose results must be used.", Category: catTool},
+			&cli.StringFlag{Name: "unusedresult.stringmethods", Aliases: []string{"unusedstringmethods"}, Usage: "Comma-separated string-returning methods whose results must be used.", Category: catTool},
+			&cli.BoolFlag{Name: "appends", Usage: "Check for missing values after append.", Category: catTool},
+			&cli.BoolFlag{Name: "asmdecl", Usage: "Report mismatches between assembly files and Go declarations.", Category: catTool},
+			&cli.BoolFlag{Name: "assign", Usage: "Check for useless assignments.", Category: catTool},
+			&cli.BoolFlag{Name: "atomic", Usage: "Check for common mistakes using sync/atomic.", Category: catTool},
+			&cli.BoolFlag{Name: "bools", Aliases: []string{"bool"}, Usage: "Check for common mistakes involving boolean operators.", Category: catTool},
+			&cli.BoolFlag{Name: "buildtag", Aliases: []string{"buildtags"}, Usage: "Check build directives.", Category: catTool},
+			&cli.BoolFlag{Name: "cgocall", Usage: "Detect violations of the cgo pointer passing rules.", Category: catTool},
+			&cli.BoolFlag{Name: "composites", Usage: "Check for unkeyed composite literals.", Category: catTool},
+			&cli.BoolFlag{Name: "copylocks", Usage: "Check for locks erroneously passed by value.", Category: catTool},
+			&cli.BoolFlag{Name: "defers", Usage: "Report common mistakes in defer statements.", Category: catTool},
+			&cli.BoolFlag{Name: "directive", Usage: "Check Go toolchain directives.", Category: catTool},
+			&cli.BoolFlag{Name: "errorsas", Usage: "Report non-pointer or non-error values passed to errors.As.", Category: catTool},
+			&cli.BoolFlag{Name: "framepointer", Usage: "Report assembly that clobbers the frame pointer.", Category: catTool},
+			&cli.BoolFlag{Name: "hostport", Usage: "Check address formats passed to net.Dial.", Category: catTool},
+			&cli.BoolFlag{Name: "httpresponse", Usage: "Check for mistakes using HTTP responses.", Category: catTool},
+			&cli.BoolFlag{Name: "ifaceassert", Usage: "Detect impossible interface-to-interface type assertions.", Category: catTool},
+			&cli.BoolFlag{Name: "loopclosure", Aliases: []string{"rangeloops"}, Usage: "Check references to loop variables from nested functions.", Category: catTool},
+			&cli.BoolFlag{Name: "lostcancel", Usage: "Check that context cancellation functions are called.", Category: catTool},
+			&cli.BoolFlag{Name: "nilfunc", Usage: "Check for useless comparisons between functions and nil.", Category: catTool},
+			&cli.BoolFlag{Name: "printf", Usage: "Check consistency of Printf format strings and arguments.", Category: catTool},
+			&cli.BoolFlag{Name: "shift", Usage: "Check for shifts that exceed the width of the integer.", Category: catTool},
+			&cli.BoolFlag{Name: "sigchanyzer", Usage: "Check for unbuffered channels of os.Signal.", Category: catTool},
+			&cli.BoolFlag{Name: "slog", Usage: "Check for invalid structured logging calls.", Category: catTool},
+			&cli.BoolFlag{Name: "stdmethods", Aliases: []string{"methods"}, Usage: "Check signatures of well-known interface methods.", Category: catTool},
+			&cli.BoolFlag{Name: "stdversion", Usage: "Report uses of standard library symbols that are too new.", Category: catTool},
+			&cli.BoolFlag{Name: "stringintconv", Usage: "Check integer-to-string conversions.", Category: catTool},
+			&cli.BoolFlag{Name: "structtag", Usage: "Check struct field tags.", Category: catTool},
+			&cli.BoolFlag{Name: "testinggoroutine", Usage: "Check calls to testing.T.Fatal from non-test goroutines.", Category: catTool},
+			&cli.BoolFlag{Name: "tests", Usage: "Check for common mistaken usages of tests and examples.", Category: catTool},
+			&cli.BoolFlag{Name: "timeformat", Usage: "Check for incorrectly formatted times and dates.", Category: catTool},
+			&cli.BoolFlag{Name: "unmarshal", Usage: "Report non-pointer or non-interface values passed to unmarshal.", Category: catTool},
+			&cli.BoolFlag{Name: "unreachable", Usage: "Check for unreachable code.", Category: catTool},
+			&cli.BoolFlag{Name: "unsafeptr", Usage: "Check for invalid uintptr-to-unsafe.Pointer conversions.", Category: catTool},
+			&cli.BoolFlag{Name: "unusedresult", Usage: "Check for unused results of calls to some functions.", Category: catTool},
+			&cli.BoolFlag{Name: "waitgroup", Usage: "Check for misuses of sync.WaitGroup.", Category: catTool},
 		}, buildFlags()...),
 		ArgsUsage:    "[package]...",
 		Arguments:    []cli.Argument{argSourcePackages()},

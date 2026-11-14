@@ -151,6 +151,34 @@ func completeFlag(result map[string]string, prefix, name, usage string) {
 	result[dash+name] = usage
 }
 
+type FieldsFlag struct {
+	cli.StringFlag
+	Fields func() []string
+}
+
+func (f *FieldsFlag) IsBoolFlag() bool {
+	return true
+}
+
+func (f *FieldsFlag) Complete(ctx context.Context, result map[string]string, prefix string) {
+	flag, value, hasValue := strings.Cut(prefix, "=")
+	if !hasValue {
+		completeFlag(result, prefix, f.Name, f.Usage)
+		return
+	}
+	if strings.TrimLeft(flag, "-") != f.Name {
+		return
+	}
+	comma := strings.LastIndex(value, ",") + 1
+	selected := strings.Split(value[:comma], ",")
+	base, tail := flag+"="+value[:comma], value[comma:]
+	for _, field := range f.Fields() {
+		if strings.HasPrefix(field, tail) && !slices.Contains(selected, field) {
+			result[base+field] = "field"
+		}
+	}
+}
+
 type Argument struct {
 	Name        string
 	UsageText   string

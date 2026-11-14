@@ -142,18 +142,48 @@ func TestCompletePresentModules(t *testing.T) {
 
 func TestCompleteLocalMainPackages(t *testing.T) {
 	root := absTestdataPath(t, "local-module")
-	withChangeDirectory(t, root)
+	for _, mode := range []string{"cwd", "absolute-C", "relative-C", "symlink-cwd"} {
+		base := root
+		if mode == "symlink-cwd" {
+			base = filepath.Join(t.TempDir(), "module")
+			if err := os.Symlink(root, base); err != nil {
+				t.Fatal(err)
+			}
+		}
+		for _, tt := range []struct {
+			dir    string
+			prefix string
+			want   string
+			status string
+		}{
+			{".", "./", "./cmd/tool", "tool"},
+			{"cmd", "./", "./tool", "tool"},
+			{"cmd", "./t", "./tool", "tool"},
+			{"cmd/tool", ".", ".", "."},
+		} {
+			t.Run(mode+"/"+tt.dir+"/"+tt.prefix, func(t *testing.T) {
+				dir := filepath.Join(base, tt.dir)
+				if mode == "cwd" || mode == "symlink-cwd" {
+					t.Chdir(dir)
+					withChangeDirectory(t, "")
+				} else {
+					t.Chdir(root)
+					if mode == "relative-C" {
+						dir = tt.dir
+					}
+					withChangeDirectory(t, dir)
+				}
 
-	result := map[string]string{}
-	CompleteMainPackages(context.Background(), result, "./")
-
-	got := slices.Sorted(maps.Keys(result))
-	want := []string{"./cmd/tool"}
-	if !slices.Equal(got, want) {
-		t.Fatalf("CompleteMainPackages() = %v, want %v", got, want)
-	}
-	if result["./cmd/tool"] != "tool" {
-		t.Fatalf("CompleteMainPackages() statuses = %#v", result)
+				result := map[string]string{}
+				CompleteMainPackages(t.Context(), result, tt.prefix)
+				if got := slices.Sorted(maps.Keys(result)); !slices.Equal(got, []string{tt.want}) {
+					t.Fatalf("CompleteMainPackages(%q) = %v, want [%s]", tt.prefix, got, tt.want)
+				}
+				if result[tt.want] != tt.status {
+					t.Fatalf("CompleteMainPackages() statuses = %#v, want %q", result, tt.status)
+				}
+			})
+		}
 	}
 }
 
