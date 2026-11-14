@@ -932,5 +932,8 @@ func DummyAction(ctx context.Context, c *cli.Command) error {
 }
 
 func NoUsageErrror(ctx context.Context, cmd *cli.Command, err error, isSubcommand bool) error {
-	return err
+	if completion.WithinCompletion {
+		return err
+	}
+	return nil
 }
