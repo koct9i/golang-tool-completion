@@ -68,8 +68,8 @@ github.com/swaggo/swag/v2/cmd/swag	generate Swagger docs https://github.com/swag
 github.com/tomnomnom/assetfinder	find related domains https://github.com/tomnomnom/assetfinder
 github.com/tomnomnom/gron	make JSON greppable https://github.com/tomnomnom/gron
 github.com/tomnomnom/httprobe	probe HTTP and HTTPS servers https://github.com/tomnomnom/httprobe
-github.com/vadimi/grpc-client-cli/cmd/grpc-client-cli	gRPC client CLI https://github.com/vadimi/grpc-client-cli
 github.com/tsenart/vegeta	HTTP load testing tool and library. It's over 9000!
+github.com/vadimi/grpc-client-cli/cmd/grpc-client-cli	gRPC client CLI https://github.com/vadimi/grpc-client-cli
 github.com/vektra/mockery/v3	generate mocks for interfaces https://vektra.github.io/mockery
 gitlab.com/gitlab-org/cli/cmd/glab	A GitLab CLI tool bringing GitLab to your command line
 golang.org/x/perf/cmd/benchstat	benchmark comparison tool https://pkg.go.dev/golang.org/x/perf/cmd/benchstat
