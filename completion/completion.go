@@ -236,9 +236,9 @@ func doCompletion(ctx context.Context, c *cli.Command, shell string, completeArg
 		args := append([]string{lastCmd.Name}, completeArgs...)
 
 		if shell == "bash" {
-			// Handle word break in "--flag=value".
+			// Handle word breaks in "--flag=value" and "NAME=value".
 			for i := 0; i+1 < len(args); i++ {
-				if strings.HasPrefix(args[i], "-") && args[i+1] == "=" {
+				if args[i+1] == "=" {
 					prefix := args[i] + args[i+1]
 					if i+2 < len(args) {
 						args[i] = prefix + args[i+2]

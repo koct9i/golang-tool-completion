@@ -2,6 +2,8 @@ package gomodules
 
 import (
 	"context"
+	"go/version"
+	"maps"
 	"os"
 	"os/exec"
 	"path"
@@ -129,19 +131,77 @@ func completeStandardPackages(ctx context.Context, result map[string]string, pre
 }
 
 func CompleteEnv(ctx context.Context, result map[string]string, prefix string) {
+	env := map[string]string{}
 	output, err := runGo(ctx, "env")
-	if err != nil {
-		return
-	}
-	for line := range strings.Lines(string(output)) {
-		name, value, _ := strings.Cut(line, "=")
-		if strings.HasPrefix(name, prefix) {
-			result[name] = strings.Trim(value, "'\n")
-		} else if strings.HasPrefix(prefix, name+"=") {
-			result[prefix] = ""
-			result[name+"="+strings.Trim(value, "'\n")] = "current"
+	if err == nil {
+		for line := range strings.Lines(string(output)) {
+			name, value, _ := strings.Cut(line, "=")
+			env[name] = strings.Trim(value, "'\n")
 		}
 	}
+	if value, found := strings.CutPrefix(prefix, "GOTOOLCHAIN="); found {
+		completeToolchain(ctx, result, value, env)
+		return
+	}
+	for name, value := range env {
+		if strings.HasPrefix(name, prefix) {
+			result[name] = value
+		} else if strings.HasPrefix(prefix, name+"=") {
+			result[prefix] = ""
+			result[name+"="+value] = "current"
+		}
+	}
+}
+
+func completeToolchain(ctx context.Context, result map[string]string, prefix string, env map[string]string) {
+	values := map[string]string{
+		"auto":  "Automatically select and download toolchains.",
+		"local": "Use the bundled Go toolchain.",
+		"path":  "Select toolchains from PATH without downloading.",
+	}
+	name, _, hasMode := strings.Cut(prefix, "+")
+	if name == "local" || version.IsValid(name) {
+		values[name+"+auto"] = "Allow automatic toolchain upgrades."
+		values[name+"+path"] = "Allow toolchain upgrades using PATH."
+	}
+	if !hasMode {
+		output, err := runGo(ctx, "list", "-m", "-versions", "-f", `{{.Version}}{{"\n"}}{{range .Versions}}{{.}}{{"\n"}}{{end}}`, "toolchain@latest")
+		if err == nil {
+			latest, versions, _ := strings.Cut(string(output), "\n")
+			for name := range strings.FieldsSeq(versions) {
+				if version.IsValid(name) {
+					values[name] = "toolchain"
+				}
+			}
+			if version.IsValid(latest) {
+				values[latest] = "latest"
+			}
+		}
+	}
+	if current := env["GOTOOLCHAIN"]; current != "" {
+		if values[current] == "latest" {
+			values[current] = "current, latest"
+		} else {
+			values[current] = "current"
+		}
+	}
+	currentVersion, _, _ := strings.Cut(env["GOTOOLCHAIN"], "+")
+	matches := map[string]string{}
+	older := map[string]string{}
+	for value, usage := range values {
+		if strings.HasPrefix(value, prefix) {
+			name, _, _ := strings.Cut(value, "+")
+			if version.IsValid(name) && version.Compare(name, currentVersion) < 0 {
+				older["GOTOOLCHAIN="+value] = usage
+			} else {
+				matches["GOTOOLCHAIN="+value] = usage
+			}
+		}
+	}
+	if len(matches) == 0 {
+		matches = older
+	}
+	maps.Copy(result, matches)
 }
 
 func fixupLoneResult(result map[string]string) {

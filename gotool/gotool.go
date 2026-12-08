@@ -106,7 +106,6 @@ func testBinaryFlags() []cli.Flag {
 		&cli.BoolFlag{Name: "short", Usage: "Tell long-running tests to shorten run time. [cacheable]", Category: catTest},
 		&cli.StringFlag{Name: "shuffle", Usage: "Randomize test and benchmark order: off, on, or a seed.", Category: catTest},
 		&cli.StringFlag{Name: "timeout", Usage: "Panic if a test runs longer than t (e.g., 10m). [cacheable]", Category: catTest},
-		&cli.BoolFlag{Name: "v", Usage: "Verbose output: log all tests as they are run. [cacheable]", Category: catOutput},
 		&cli.StringFlag{Name: "coverprofile", Usage: "Write a coverage profile to the named file. [cacheable]", Category: catTest},
 		&cli.StringFlag{Name: "blockprofile", Usage: "Write a goroutine blocking profile to the named file.", Category: catDebug},
 		&cli.IntFlag{Name: "blockprofilerate", Usage: "Set blocking profile rate.", Category: catDebug},
@@ -377,7 +376,7 @@ func Get() *cli.Command {
 				OnComplete: func(ctx context.Context, m map[string]string, s string) {
 					if tool {
 						gomodules.CompleteMainPackages(ctx, m, s)
-					} else if update != "" {
+					} else if update != "" || strings.HasPrefix(s, "go@") || strings.HasPrefix(s, "toolchain@") {
 						gomodules.CompleteUsedModules(ctx, m, s)
 					} else {
 						gomodules.CompletePackages(ctx, m, s)
