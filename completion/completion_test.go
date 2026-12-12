@@ -15,7 +15,7 @@ import (
 
 func TestCompletionPreservesConfiguredSources(t *testing.T) {
 	for _, shell := range []string{"bash", "fish", "zsh"} {
-		for _, source := range []string{"tools", "trending"} {
+		for _, source := range []string{"tools", "modules"} {
 			t.Run(shell+"/"+source, func(t *testing.T) {
 				configHome := t.TempDir()
 				t.Setenv("XDG_CONFIG_HOME", configHome)

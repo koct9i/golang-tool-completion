@@ -13,7 +13,7 @@ It models `go` subcommands, flags, and arguments with [urfave/cli](https://githu
 ```text
 go build -h          → prints complete usage and link to documentation
 go build -<TAB>      → completes command flags with a short description
-go get <TAB>         → completes package paths from cached and trending modules
+go get <TAB>         → completes package paths from cached and known modules
 go get <substr><TAB> → completes module paths by substring (>= 3 chars long)
 go get <pkg>@<TAB>   → completes package versions
 go get -u <TAB>      → completes modules already used by the current module
@@ -79,29 +79,31 @@ For example, to source bash completion without installing it:
 
 ## Configuration
 
-### Trending modules
+### Known modules
 
-Argument completion for `go get` and package-oriented commands can use trending modules in addition to modules present in cache.
+Argument completion for `go get` and package-oriented commands can use well-known modules in addition to modules present in cache.
 
 The list is read from:
 
 ```text
-~/.config/golang-tool-completion/trending.txt
+~/.config/golang-tool-completion/modules.txt
 ```
 
-If that file does not exist, the program uses the embedded [`gomodules/trending.txt`](gomodules/trending.txt),
+If that file does not exist, the program uses the embedded [`awesome/modules.txt`](awesome/modules.txt),
 originally based on list of 1000 trending Go modules from [goproxy.cn](https://goproxy.cn/stats).
 
-Disable trending modules:
+For configurations created by earlier versions, rename `trending.txt` to `modules.txt`.
+
+Disable known module suggestions:
 
 ```sh
-golang-tool-completion completion --disable-trending
+golang-tool-completion completion --disable-modules
 ```
 
 Add your own module:
 
 ```sh
-golang-tool-completion completion --add-trending <module> [--description <description>]
+golang-tool-completion completion --add-module <module> [--description <description>]
 ```
 
 ### Tool packages
@@ -114,7 +116,7 @@ The list is read from:
 ~/.config/golang-tool-completion/tools.txt
 ```
 
-If that file does not exist, the program uses the embedded [`gomodules/tools.txt`](gomodules/tools.txt) list of tools picked from [awesome-go](https://github.com/avelino/awesome-go).
+If that file does not exist, the program uses the embedded [`awesome/tools.txt`](awesome/tools.txt) list of tools picked from [awesome-go](https://github.com/avelino/awesome-go).
 
 Disable tool suggestions:
 
@@ -147,7 +149,7 @@ Package and module completion combines several sources:
 * **Local module data** from `go list -deps`, `go list -m all`, `go list ./...`, and `go doc -short`.
 * **Cached modules** from directories named `<module>@<version>/` under `GOMODCACHE`.
 * **Cached module versions** from `GOMODCACHE/cache/download/<module>/@v/list`.
-* **Trending modules** for discovery-oriented `go get` workflows.
+* **Known modules** for discovery-oriented `go get` workflows.
 * **Main packages** from cached modules for `go run` and `go install`.
 * **Tools** from `go tool`, `go list tool` and list of well-known tools.
 

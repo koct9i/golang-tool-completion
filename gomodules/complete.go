@@ -8,6 +8,8 @@ import (
 	"os/exec"
 	"path"
 	"strings"
+
+	"github.com/koct9i/golang-tool-completion/awesome"
 )
 
 const (
@@ -25,7 +27,7 @@ func CompleteModules(ctx context.Context, result map[string]string, prefix strin
 	if strings.HasPrefix(prefix, ".") {
 		return
 	}
-	CompleteTrending(result, prefix)
+	awesome.CompleteModules(result, prefix)
 	NewModCache().CompleteModules(result, prefix)
 	fixupLoneResult(result)
 }
@@ -34,7 +36,7 @@ func CompletePackages(ctx context.Context, result map[string]string, prefix stri
 	if strings.HasPrefix(prefix, ".") {
 		return
 	}
-	CompleteTrending(result, prefix)
+	awesome.CompleteModules(result, prefix)
 	NewModCache().CompletePackages(result, prefix)
 	fixupLoneResult(result)
 }

@@ -933,3 +933,4 @@ github.com/quic-go/quic-go
 google.golang.org/genproto/googleapis/rpc
 google.golang.org/genproto/googleapis/api
 github.com/goccy/go-yaml
+github.com/koct9i/cli

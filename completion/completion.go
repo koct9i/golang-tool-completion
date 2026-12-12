@@ -13,6 +13,7 @@ import (
 
 	"github.com/urfave/cli/v3"
 
+	"github.com/koct9i/golang-tool-completion/awesome"
 	"github.com/koct9i/golang-tool-completion/gomodules"
 )
 
@@ -24,7 +25,7 @@ var (
 )
 
 const (
-	catTrending = "Trending"
+	catAwesome = "Awesome"
 )
 
 func generateCompletionScript(shell, command, handler string) (scriptPath string, script string, err error) {
@@ -402,7 +403,7 @@ func Completion() *cli.Command {
 	var command string
 	var shell string
 	var completeArgs []string
-	var addTrendingModules []string
+	var addModules []string
 	var addTools []string
 	var descriptions []string
 	return &cli.Command{
@@ -432,37 +433,37 @@ func Completion() *cli.Command {
 				Usage:       "Command name to complete",
 			},
 			&cli.BoolFlag{
-				Name:     "disable-trending",
-				Usage:    "Clear list of trending modules used for completion",
-				Category: "Trending",
+				Name:     "disable-modules",
+				Usage:    "Clear list of known modules used for completion",
+				Category: catAwesome,
 				Action: func(ctx context.Context, c *cli.Command, b bool) error {
 					if WithinCompletion {
 						return nil
 					}
-					if err := gomodules.DisableTrending(); err != nil {
+					if err := awesome.DisableModules(); err != nil {
 						return err
 					}
 					return cli.Exit("", 0)
 				},
 			},
 			&cli.StringFlag{
-				Name:     "add-trending",
-				Usage:    "Add modules with descriptions into list of trending modules",
-				Category: catTrending,
+				Name:     "add-module",
+				Usage:    "Add modules with descriptions into list of known modules",
+				Category: catAwesome,
 				Action: func(ctx context.Context, c *cli.Command, arg string) error {
-					addTrendingModules = append(addTrendingModules, arg)
+					addModules = append(addModules, arg)
 					return nil
 				},
 			},
 			&cli.BoolFlag{
 				Name:     "disable-tools",
 				Usage:    "Clear list of known tools used for completion",
-				Category: catTrending,
+				Category: catAwesome,
 				Action: func(ctx context.Context, c *cli.Command, b bool) error {
 					if WithinCompletion {
 						return nil
 					}
-					if err := gomodules.DisableTools(); err != nil {
+					if err := awesome.DisableTools(); err != nil {
 						return err
 					}
 					return cli.Exit("", 0)
@@ -472,7 +473,7 @@ func Completion() *cli.Command {
 				StringFlag: cli.StringFlag{
 					Name:     "add-tool",
 					Usage:    "Add main packages with descriptions into list of tools",
-					Category: catTrending,
+					Category: catAwesome,
 					Action: func(ctx context.Context, c *cli.Command, arg string) error {
 						addTools = append(addTools, arg)
 						return nil
@@ -482,8 +483,8 @@ func Completion() *cli.Command {
 			},
 			&cli.StringFlag{
 				Name:     "description",
-				Usage:    "Set description for added trending modules or tools",
-				Category: catTrending,
+				Usage:    "Set description for added modules or tools",
+				Category: catAwesome,
 				Action: func(ctx context.Context, c *cli.Command, arg string) error {
 					descriptions = append(descriptions, arg)
 					return nil
@@ -503,11 +504,11 @@ func Completion() *cli.Command {
 					err = cli.Exit("", 0) // Do not call go tool.
 				}
 			}()
-			if len(addTrendingModules) > 0 {
-				return gomodules.AddTrending(addTrendingModules, descriptions)
+			if len(addModules) > 0 {
+				return awesome.AddModules(addModules, descriptions)
 			}
 			if len(addTools) > 0 {
-				return gomodules.AddTools(addTools, descriptions)
+				return awesome.AddTools(addTools, descriptions)
 			}
 			if shell == "" {
 				shell = filepath.Base(os.Getenv("SHELL"))
