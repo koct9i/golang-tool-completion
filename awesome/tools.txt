@@ -72,6 +72,7 @@ github.com/tsenart/vegeta	HTTP load testing tool and library. It's over 9000!
 github.com/vadimi/grpc-client-cli/cmd/grpc-client-cli	gRPC client CLI https://github.com/vadimi/grpc-client-cli
 github.com/vektra/mockery/v3	generate mocks for interfaces https://vektra.github.io/mockery
 gitlab.com/gitlab-org/cli/cmd/glab	A GitLab CLI tool bringing GitLab to your command line
+golang.org/dl/gotip	The gotip command compiles and runs the go command from the development tree https://go.dev/doc/manage-install
 golang.org/x/perf/cmd/benchstat	benchmark comparison tool https://pkg.go.dev/golang.org/x/perf/cmd/benchstat
 golang.org/x/pkgsite/cmd/pkgsite	serve Go package documentation https://pkg.go.dev/golang.org/x/pkgsite/cmd/pkgsite
 golang.org/x/tools/cmd/bundle	bundle packages into a single source file https://pkg.go.dev/golang.org/x/tools/cmd/bundle
